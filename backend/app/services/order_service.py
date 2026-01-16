@@ -37,15 +37,15 @@ class OrderService:
                     )
                 
                 # Check if sufficient stock is available
-                if product.stock_quantity < item.quantity:
+                if product.stock_quantity < item.quantity:  # type: ignore
                     raise HTTPException(
                         status_code=400,
                         detail=f"Insufficient stock for product '{product.name}'. "
                                f"Available: {product.stock_quantity}, Requested: {item.quantity}"
                     )
-                
+
                 # Reduce stock
-                product.stock_quantity -= item.quantity
+                product.stock_quantity = product.stock_quantity - item.quantity  # type: ignore
                 
                 # Create order item with price at time of order
                 order_item = OrderItem(
@@ -94,33 +94,34 @@ class OrderService:
             raise HTTPException(status_code=404, detail=f"Order with ID {order_id} not found")
         
         # Validate status transitions
-        invalid_transitions = {
+        invalid_transitions: Dict[str, list[str]] = {
             "Cancelled": ["Shipped", "Delivered"],
             "Delivered": ["Pending", "Shipped"],
         }
-        
-        if order.status in invalid_transitions:
-            if status_update.status in invalid_transitions[order.status]:
+
+        current_status = str(order.status)
+        if current_status in invalid_transitions:
+            if status_update.status in invalid_transitions[current_status]:
                 raise HTTPException(
                     status_code=400,
-                    detail=f"Cannot change status from '{order.status}' to '{status_update.status}'"
+                    detail=f"Cannot change status from '{current_status}' to '{status_update.status}'"
                 )
 
         # Update status
-        order.status = status_update.status
-        order.updated_at = datetime.utcnow()
+        order.status = status_update.status  # type: ignore
+        order.updated_at = datetime.utcnow()  # type: ignore
 
         # Set timestamp based on new status
         if status_update.status == "Shipped":
-            order.shipped_at = datetime.utcnow()
+            order.shipped_at = datetime.utcnow()  # type: ignore
         elif status_update.status == "Delivered":
-            order.delivered_at = datetime.utcnow()
+            order.delivered_at = datetime.utcnow()  # type: ignore
         elif status_update.status == "Cancelled":
             # Restore stock when order is cancelled
             for item in order.items:
                 product = db.query(Product).filter(Product.id == item.product_id).first()
                 if product:
-                    product.stock_quantity += item.quantity_ordered
+                    product.stock_quantity = product.stock_quantity + item.quantity_ordered  # type: ignore
 
         db.commit()
         db.refresh(order)
@@ -145,11 +146,11 @@ class OrderService:
             )
 
         # Restore stock if order is Pending (Cancelled orders already have stock restored)
-        if order.status == "Pending":
+        if str(order.status) == "Pending":
             for item in order.items:
                 product = db.query(Product).filter(Product.id == item.product_id).first()
                 if product:
-                    product.stock_quantity += item.quantity_ordered
+                    product.stock_quantity = product.stock_quantity + item.quantity_ordered  # type: ignore
 
         db.delete(order)
         db.commit()
