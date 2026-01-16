@@ -42,10 +42,10 @@ class ProductService:
             raise HTTPException(status_code=404, detail=f"Product with ID {product_id} not found")
 
         # Update fields
-        product.name = product_data.name
-        product.description = product_data.description
-        product.price = product_data.price
-        product.stock_quantity = product_data.stock_quantity
+        product.name = product_data.name  # type: ignore
+        product.description = product_data.description  # type: ignore
+        product.price = product_data.price  # type: ignore
+        product.stock_quantity = product_data.stock_quantity  # type: ignore
 
         db.commit()
         db.refresh(product)
